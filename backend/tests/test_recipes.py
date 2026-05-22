@@ -1,24 +1,20 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
-
-client = TestClient(app)
+"""Tests des endpoints recettes — DB SQLite éphémère (cf. conftest.py)."""
 
 
-def test_health() -> None:
+def test_health(client) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-def test_list_recipes_seeded() -> None:
+def test_list_recipes_seeded(client) -> None:
     response = client.get("/recipes")
     assert response.status_code == 200
     data = response.json()
     assert len(data) >= 2
 
 
-def test_create_and_delete_recipe() -> None:
+def test_create_and_delete_recipe(client) -> None:
     create = client.post("/recipes", json={"name": "Test", "ingredients": ["a", "b"]})
     assert create.status_code == 201
     recipe_id = create.json()["id"]
@@ -31,9 +27,3 @@ def test_create_and_delete_recipe() -> None:
 
     not_found = client.get(f"/recipes/{recipe_id}")
     assert not_found.status_code == 404
-
-
-def test_chat_stub_responds() -> None:
-    response = client.post("/chat", json={"message": "Bonjour"})
-    assert response.status_code == 200
-    assert "TODO" in response.json()["reply"]

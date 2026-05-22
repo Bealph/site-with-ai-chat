@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { sendChat } from "@/lib/api";
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -9,6 +9,12 @@ export default function ChatPanel({ onMutation }: { onMutation?: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  // useRef plutôt que useState : on veut une valeur stable pour toute la vie
+  // du composant, sans déclencher de re-render quand on la lit. crypto.randomUUID()
+  // n'est évalué QU'UNE fois (à l'init du ref). Recharger la page = nouveau
+  // UUID = nouvelle session côté backend (historique repart de zéro).
+  // Pour persister entre rafraîchissements : stocker dans localStorage.
+  const sessionIdRef = useRef<string>(crypto.randomUUID());
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -18,7 +24,7 @@ export default function ChatPanel({ onMutation }: { onMutation?: () => void }) {
     setInput("");
     setLoading(true);
     try {
-      const { reply } = await sendChat(userMsg.content);
+      const { reply } = await sendChat(userMsg.content, sessionIdRef.current);
       setMessages((m) => [...m, { role: "assistant", content: reply }]);
       onMutation?.();
     } catch (e) {

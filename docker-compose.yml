@@ -1,4 +1,21 @@
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      - POSTGRES_USER=recipes
+      - POSTGRES_PASSWORD=recipes
+      - POSTGRES_DB=recipes
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready ne renvoie 0 que lorsque Postgres accepte vraiment les
+      # connexions. Le backend attend ce signal avant de démarrer (voir
+      # depends_on.condition: service_healthy ci-dessous).
+      test: ["CMD-SHELL", "pg_isready -U recipes -d recipes"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   backend:
     build: ./backend
     ports:
@@ -7,6 +24,11 @@ services:
       - AZURE_AI_INFERENCE_API_KEY=${AZURE_AI_INFERENCE_API_KEY}
       - AZURE_AI_INFERENCE_ENDPOINT=${AZURE_AI_INFERENCE_ENDPOINT}
       - AZURE_AI_INFERENCE_MODEL=${AZURE_AI_INFERENCE_MODEL}
+      - DATABASE_URL=${DATABASE_URL}
+      - PYTHONDONTWRITEBYTECODE=1
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -23,3 +45,6 @@ services:
       - ./frontend:/app
       - /app/node_modules
       - /app/.next
+
+volumes:
+  pgdata:
